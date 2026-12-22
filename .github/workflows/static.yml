@@ -28,9 +28,57 @@ jobs:
           for archive in assets-*.zip; do unzip -qo "$archive" -d public; done
           test -s public/items/Axe.png
           test -s public/Fortress.png
+      - name: Version assets and refresh outdated pages
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const version = Date.now();
+          function monitor(current, path) {
+            if (self !== top) return;
+            let busy = false;
+            async function check() {
+              if (busy || document.hidden || !navigator.onLine) return;
+              busy = true;
+              try {
+                const res = await fetch(path + '?check=' + Date.now(), {
+                  cache: 'no-store', signal: AbortSignal.timeout(10000)
+                });
+                if (!res.ok) return;
+                const next = await res.json();
+                if (!Number.isSafeInteger(next) || next <= current) return;
+                const url = new URL(location.href);
+                if (url.searchParams.get('v') === String(next)) return;
+                url.searchParams.set('v', next);
+                location.replace(url.href);
+              } catch { /* Retry once the connection is back. */ }
+              finally { busy = false; }
+            }
+            addEventListener('pageshow', check);
+            addEventListener('online', check);
+            document.addEventListener('visibilitychange', check);
+            setInterval(check, 60000);
+            check();
+          }
+          for (const file of fs.readdirSync('public', {recursive:true})) {
+            if (!/\.(html|css|js)$/.test(file)) continue;
+            const target = 'public/' + file;
+            let body = fs.readFileSync(target, 'utf8');
+            body = body.replace(/\.(png|webp|jpg|svg|css|js|woff2)(?=["'\x60)])/gi, '$&?rev=' + version);
+            if (file.endsWith('.html')) {
+              const path = '../'.repeat(file.split('/').length - 1) + 'version.json';
+              const code = '(' + monitor.toString() + ')(' + version + ',' + JSON.stringify(path) + ');';
+              body = body.replace(/<meta[^>]*charset[^>]*>/i, m => m + '<script>' + code + '</script>');
+              if (!body.includes(code)) throw Error(file);
+              body = body.replace('./calculator/?lang=', './calculator/?rev=' + version + '&lang=');
+            }
+            fs.writeFileSync(target, body);
+          }
+          fs.writeFileSync('public/version.json', JSON.stringify(version));
+          NODE
       - uses: actions/upload-pages-artifact@v3
         with:
           path: public
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v5
+
