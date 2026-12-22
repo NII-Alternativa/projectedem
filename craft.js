@@ -33,7 +33,7 @@ function book(ray='',output=''){
  if(output){$('.book input').value=name(output)}
  $('.book input').oninput=()=>filter();$('#ray').onchange=()=>{types();filter()};$('#type').onchange=()=>filter();filter(output)
 }
-function filter(output){
+function filter(output){activeOutput=output||"";
  const q=$('.book input').value.trim().toLowerCase(),a=$('#ray').value,b=$('#type').value;
  let list=rows.map((r,i)=>i).filter(i=>{let r=rows[i];return output?r[1]===output:(!a||r[7]===a)&&(!b||r[5]===b)&&[name(r[1]),place(r[3]),...r[6].map(([k])=>name(k))].join(' ').toLowerCase().includes(q)}).sort((a,b)=>name(rows[a][1]).localeCompare(name(rows[b][1]),document.documentElement.lang));
  $('#matches').textContent=t('Рецептов','Recipes')+' · '+list.length;
@@ -63,5 +63,26 @@ dlg.onclick=e=>{
 dlg.onclose=()=>{clearInterval(timer);queue=[];done=0};
 document.getElementById('openCraft').onclick=open;
 document.addEventListener('keydown',e=>{if(e.code==='KeyC'&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.target.closest('input,select,textarea')){e.preventDefault();if(dlg.open)dlg.close();else open()}})
+
+let activeOutput='';
+dlg.snapshot=()=>({
+ done,queue:queue.map(q=>({...q,key:JSON.stringify(rows[q.i])})),qty,
+ key:JSON.stringify(rows[selected]),book:!!$('.book input'),output:activeOutput,
+ search:$('.book input')?.value,ray:$('#ray')?.value,type:$('#type')?.value,
+ list:$('.results')?.scrollTop,detail:$('.detail')?.scrollTop
+});
+dlg.resume=s=>{
+ if(!s)return;
+ const index=key=>rows.findIndex(r=>JSON.stringify(r)===key);
+ done=s.done;queue=s.queue.map(q=>({...q,i:index(q.key)})).filter(q=>q.i>=0);
+ open();
+ if(!s.book)return;
+ book(s.ray,s.output);
+ $('.book input').value=s.search;$('#type').value=s.type;filter(s.output);
+ const i=index(s.key);
+ if(i>=0){pick(i);qty=s.qty;detail()}
+ $('.results').scrollTop=s.list;$('.detail').scrollTop=s.detail;
+};
+
 })();
 

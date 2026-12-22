@@ -88,5 +88,29 @@ window.addEventListener('message',e=>{
  if(['ru','en'].includes(e.data.language)&&lang!==e.data.language)switchTo(e.data.language,true);
 });
 
+const resumeKey='edem.site.1';
+function saveSite(){
+ try{
+ const dialog=document.querySelector('dialog[open]');
+ const details=Array.from(document.querySelectorAll('details'),(d,i)=>[d.id||i,d.open]);
+ const budget=calcFrame.contentDocument?.getElementById('directory')?.hidden===false;
+ calcFrame.contentWindow?.rememberCalc?.();
+ sessionStorage.setItem(resumeKey,JSON.stringify({dialog:dialog?.id,budget,details,y:scrollY,hash:location.hash,at:Date.now(),state:dialog?.snapshot?.()}));
+ }catch{}
+}
+addEventListener('pagehide',saveSite);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)saveSite()});
+addEventListener('DOMContentLoaded',()=>{
+ try{
+ const data=JSON.parse(sessionStorage.getItem(resumeKey));sessionStorage.removeItem(resumeKey);
+ if(!data||Date.now()-data.at>120000||data.hash!==location.hash||(!new URLSearchParams(location.search).has('v')&&performance.getEntriesByType('navigation')[0]?.type!=='reload'))return;
+ const opened=new Map(data.details);
+ document.querySelectorAll('details').forEach((d,i)=>{if(opened.has(d.id||i))d.open=opened.get(d.id||i)});
+ if(data.dialog==='calcModal')openCalc(data.budget);
+ else if(data.dialog)document.getElementById(data.dialog)?.resume?.(data.state);
+ requestAnimationFrame(()=>window.scrollTo(0,data.y));
+ }catch(err){console.warn('Site session',err)}
+});
+
 switchTo(pref==='en'?'en':'ru',false);
 </script></body></html>

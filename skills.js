@@ -50,5 +50,14 @@ document.getElementById('openSkills').onclick=()=>open(-1);
 document.getElementById('openResearch').onclick=()=>open(3);
 document.addEventListener('keydown',e=>{if(!document.querySelector('#bench[open]')&&e.code==='KeyJ'&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey){e.preventDefault();if(dlg.open)dlg.close();else open(-1)}});
 matchMedia('(max-width:760px)').addEventListener('change',()=>{if(dlg.open&&!branch)render()})
+
+dlg.snapshot=()=>({group,branch,progress,y:dlg.querySelector('.stage').scrollTop});
+dlg.resume=s=>{
+ if(!s)return;
+ group=s.group;branch=s.branch;progress=s.progress;
+ try{render()}catch{branch='';render()}
+ dlg.showModal();dlg.querySelector('.stage').scrollTop=s.y;
+};
+
 })();
 
